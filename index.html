@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Schoenite → SOP Batch Planner</title>
+<style>
+  :root{
+    --bg:#eef2f3; --panel:#ffffff; --panel2:#f5f8f9; --ink:#0d1f26; --ink2:#3a5563;
+    --mute:#6b8290; --line:#d3dfe3; --accent:#1b6b73; --accent-d:#0f4a51;
+    --input-bg:#fffceb; --input-line:#d9cb84;
+    --ok:#1a7a4e; --ok-bg:#e4f7ee; --bad:#b3261e; --bad-bg:#fce8e6;
+    --c-raw:#1b6b73; --c-kcl:#c98e20; --c-w:#4f9ea3; --c-extra:#3b7bbf;
+    --r:12px; --sh:0 1px 3px rgba(0,0,0,.06),0 8px 22px rgba(0,0,0,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding:18px 16px 40px}
+  .wrap{max-width:1180px;margin:0 auto}
+
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+  .bar h1{margin:0;font-size:20px;letter-spacing:-.2px}
+  .bar .sub{margin:3px 0 0;font-size:12px;color:var(--mute)}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--accent);
+    background:var(--accent);color:#fff;border-radius:9px;padding:9px 14px;font-size:13px;
+    font-weight:600;cursor:pointer;white-space:nowrap}
+  .btn:hover{background:var(--accent-d);border-color:var(--accent-d)}
+
+  .grid{display:grid;grid-template-columns:minmax(330px,420px) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+    box-shadow:var(--sh);padding:13px 14px;margin-bottom:13px}
+  .card h2{margin:0 0 10px;font-size:12.5px;text-transform:uppercase;letter-spacing:.6px;
+    color:var(--accent-d);display:flex;align-items:center;gap:7px}
+  .card h2 .tag{margin-left:auto;font-size:9.5px;letter-spacing:.5px;padding:2px 6px;border-radius:20px;
+    background:#fdf6d6;border:1px solid var(--input-line);color:#7a6614;font-weight:700}
+  .card h2 .tag.out{background:#e8f3f4;border-color:#bcd6d9;color:var(--accent-d)}
+
+  label{display:block;font-size:11.5px;color:var(--ink2);margin:0 0 4px;font-weight:600}
+  input[type=number],input[type=text],select{
+    width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;
+    color:var(--ink);font:13px/1.3 inherit;font-variant-numeric:tabular-nums}
+  input[type=number]{background:var(--input-bg);border-color:var(--input-line)}
+  input[type=number]:focus,select:focus{outline:2px solid #9fc9cd;outline-offset:1px}
+  input[readonly]{background:var(--panel2);border-color:var(--line);color:var(--ink2)}
+  select{background:#fff;cursor:pointer}
+
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .mt10{margin-top:10px}
+  .chk{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink)}
+  .chk input{width:16px;height:16px;margin:0;cursor:pointer}
+
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mute);
+    text-align:left;padding:0 0 6px;font-weight:700}
+  td{padding:3px 0;font-size:13px;vertical-align:middle}
+  td.val{text-align:right;width:112px}
+  td input{text-align:right;padding:5px 8px}
+  .ro td{font-weight:700;background:var(--panel2)}
+  .ro td:first-child{border-radius:8px 0 0 8px;padding-left:8px}
+  .ro td:last-child{border-radius:0 8px 8px 0;padding-right:8px}
+
+  .note{font-size:11px;color:var(--mute);background:var(--panel2);border:1px dashed var(--line);
+    border-radius:8px;padding:7px 9px;margin-top:10px}
+
+  /* output */
+  .out-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .out-head .big{font-size:19px;font-weight:800;letter-spacing:-.3px}
+  .out-head .u{font-size:12px;color:var(--mute);font-weight:600}
+  .sec{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--accent-d);
+    font-weight:800;padding:12px 0 5px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  .sec:first-child{padding-top:0}
+  .line{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px dashed #e8eef0}
+  .line:last-child{border-bottom:0}
+  .line .k{color:var(--ink2)}
+  .line .v{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .line .v small{color:var(--mute);font-weight:500}
+  .hl{background:var(--panel2);border-radius:7px;padding:7px 9px;margin:4px -3px}
+  .hl .v{color:var(--accent-d)}
+  .hero{background:var(--ok-bg);border:1px solid #bfe6d0;border-radius:9px;padding:9px 11px;margin:6px -2px}
+  .hero .k{color:#0f5c3a;font-weight:700}
+  .hero .v{color:var(--ok);font-weight:800;font-size:16px}
+
+  .pill{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.3px;padding:2px 7px;
+    border-radius:20px;margin-left:6px}
+  .pill.ok{background:var(--ok-bg);color:var(--ok);border:1px solid #bfe6d0}
+  .pill.bad{background:var(--bad-bg);color:var(--bad);border:1px solid #f0c4bf}
+
+  .bar-comp{display:flex;height:14px;border-radius:8px;overflow:hidden;margin:6px 0 8px;background:var(--panel2)}
+  .bar-comp div{height:100%}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--ink2)}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:11px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 9px}
+  .kpi .n{font-size:14.5px;font-weight:800;letter-spacing:-.2px}
+  .kpi .l{font-size:10.5px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+
+  .gauge{margin-top:3px}
+  .gtrack{position:relative;height:8px;border-radius:6px;background:var(--panel2);
+    border:1px solid var(--line);overflow:hidden}
+  .gtrack .band{position:absolute;top:0;bottom:0;background:#d6efe1}
+  .gtrack .dot{position:absolute;top:-3px;width:3px;height:14px;background:var(--accent-d);border-radius:2px}
+  .glab{display:flex;justify-content:space-between;font-size:10px;color:var(--mute);margin-top:3px}
+
+  details.audit{margin-top:6px}
+  details.audit summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--accent-d);
+    background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 12px}
+  .agrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px}
+  .abox{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:12px}
+  .abox b{display:block;color:var(--accent-d);margin-bottom:4px;font-size:12px}
+  .abox .d{border-top:1px solid var(--line);margin-top:5px;padding-top:4px}
+
+  .print-head{display:none}
+  @media print{
+    @page{size:A4 portrait;margin:8mm}
+    *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+    body{background:#fff;padding:0;font-size:9.5px;line-height:1.3}
+    .bar,.no-print,.tag,details.audit{display:none!important}
+    .print-head{display:block;border-bottom:2px solid #000;margin-bottom:8px;padding-bottom:4px}
+    .print-head h2{margin:0;font-size:13px}
+    .print-head div{font-size:8.5px;color:#333;margin-top:2px}
+    .grid{grid-template-columns:1fr 1fr;gap:10px}
+    .card{box-shadow:none;border:1px solid #bbb;padding:6px 7px;margin-bottom:6px;break-inside:avoid}
+    .card h2{font-size:9px;margin-bottom:4px}
+    input[type=number],input[type=text],select{border:1px solid #999;padding:1px 3px;font-size:9px}
+    .line{padding:1.5px 0}
+    td{padding:1px 0;font-size:9px}
+    .kpis,.bar-comp,.legend,.no-print{display:none!important}
+    .sec{font-size:8.5px;padding:5px 0 2px}
+    .hero{padding:4px 6px;margin:2px 0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div>
+      <h1>Schoenite → SOP Batch Planner</h1>
+      <p class="sub">Batch charge sheet from a wet-schoenite assay. Yellow fields are yours to edit; everything else is calculated.</p>
+    </div>
+    <button class="btn" id="btnPrint" type="button">Print sheet</button>
+  </div>
+
+  <div class="print-head">
+    <h2>Schoenite → SOP Production — Batch Calculation Sheet</h2>
+    <div id="printDate"></div>
+  </div>
+
+  <div class="grid">
+    <section>
+      <div class="card">
+        <h2>Batch target &amp; feed <span class="tag">Input</span></h2>
+        <div id="batchWrap">
+          <label for="in_batch">Total wet batch weight</label>
+          <div class="row2">
+            <input id="in_batch" type="number" inputmode="decimal" min="0" step="any" value="15">
+            <select id="batch_unit" aria-label="batch unit">
+              <option value="ton" selected>tons</option>
+              <option value="kg">kg</option>
+            </select>
+          </div>
+        </div>
+        <div class="chk mt10">
+          <input id="chk_manualMode" type="checkbox">
+          <label for="chk_manualMode" style="margin:0">Manual raw mode (set raw schoenite directly)</label>
+        </div>
+        <div class="row2 mt10" id="rawRow" style="display:none">
+          <div>
+            <label for="in_rawSchoenite">Raw schoenite quantity</label>
+            <input id="in_rawSchoenite" type="number" step="any" value="6024.6">
+          </div>
+          <div>
+            <label for="raw_unit">Feed unit</label>
+            <select id="raw_unit">
+              <option value="kg" selected>kg</option>
+              <option value="ton">tons</option>
+              <option value="gm">gm</option>
+            </select>
+          </div>
+        </div>
+        <div class="note" id="modeNote">Batch mode: raw schoenite is solved to hit the 15 ton batch target.</div>
+      </div>
+
+      <div class="card">
+        <h2>Raw schoenite assay (lab, %) <span class="tag">Input</span></h2>
+        <table>
+          <thead><tr><th>Ion / constituent</th><th style="text-align:right">Value (%)</th></tr></thead>
+          <tbody>
+            <tr><td>Calcium (Ca)</td><td class="val"><input id="in_Ca" type="number" step="any" value="0"></td></tr>
+            <tr><td>Magnesium (Mg)</td><td class="val"><input id="in_Mg" type="number" step="any" value="5.81"></td></tr>
+            <tr><td>Sulphate (SO₄)</td><td class="val"><input id="in_SO4" type="number" step="any" value="57"></td></tr>
+            <tr><td>Chloride (Cl)</td><td class="val"><input id="in_Cl" type="number" step="any" value="0.7"></td></tr>
+            <tr><td>Sodium (Na)</td><td class="val"><input id="in_Na" type="number" step="any" value="0"></td></tr>
+            <tr><td>Potassium (K)</td><td class="val"><input id="in_K" type="number" step="any" value="17.8"></td></tr>
+            <tr><td>Carbonate (CO₃)</td><td class="val"><input id="in_CO3" type="number" step="any" value="0"></td></tr>
+            <tr><td>Bromine (Br)</td><td class="val"><input id="in_Br" type="number" step="any" value="0"></td></tr>
+            <tr><td>Bicarbonate (HCO₃)</td><td class="val"><input id="in_HCO3" type="number" step="any" value="0"></td></tr>
+            <tr><td>Others (unaccounted)</td><td class="val"><input id="in_others" type="number" step="any" value="0"></td></tr>
+            <tr class="ro"><td>Total dry ions (TS)</td><td class="val" id="val_TS">81.31 %</td></tr>
+            <tr class="ro"><td>Moisture (auto = 100 − TS)</td><td class="val"><input id="in_moist" type="number" step="any" value="18.69" readonly></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Process parameters <span class="tag">Input</span></h2>
+        <div class="row2">
+          <div><label for="in_rxnEff">Reaction efficiency (ratio)</label><input id="in_rxnEff" type="number" step="any" value="0.88"></div>
+          <div><label for="in_purityKCl">KCl purity (ratio)</label><input id="in_purityKCl" type="number" step="any" value="0.975"></div>
+        </div>
+        <div class="row2 mt10">
+          <div><label for="in_convEff">Conversion efficiency (ratio)</label><input id="in_convEff" type="number" step="any" value="0.65"></div>
+          <div><label for="in_sopPurity">SOP purity (%)</label><input id="in_sopPurity" type="number" step="any" value="96"></div>
+        </div>
+        <div class="row2 mt10">
+          <div><label for="in_targetTS">Target batch TS (%)</label><input id="in_targetTS" type="number" step="any" value="45"></div>
+          <div><label for="in_sol">KCl per 100 g water</label><input id="in_sol" type="number" step="any" value="37" readonly></div>
+        </div>
+        <div class="mt10"><label for="in_temp">Reaction temperature</label><input id="in_temp" type="text" value="25 – 30 °C" readonly></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>Batch calculation output <span class="tag out">Results</span></h2>
+        <div id="out"></div>
+      </div>
+
+      <details class="audit">
+        <summary>Ion accounting &amp; balance audit</summary>
+        <div class="agrid" id="audit"></div>
+      </details>
+    </section>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var P = function (id, d) { var v = parseFloat($(id).value); return isNaN(v) ? d : v; };
+
+  var fmt = function (v, dp) {
+    return isFinite(v) ? v.toLocaleString('en-IN', { maximumFractionDigits: dp === undefined ? 1 : dp }) : '–';
+  };
+  var fmtT = function (v, dp) { return isFinite(v) ? (v / 1000).toLocaleString('en-IN', { maximumFractionDigits: dp === undefined ? 3 : dp }) : '–'; };
+
+  function mass(v, u) {
+    if (u === 'gm') return fmt(v, 2) + ' gm';
+    if (u === 'ton') return fmt(v, 3) + ' t <small>(' + fmt(v * 1000, 1) + ' kg)</small>';
+    return fmt(v, 1) + ' kg <small>(' + fmtT(v, 3) + ' t)</small>';
+  }
+  function pill(ok, txt) { return '<span class="pill ' + (ok ? 'ok' : 'bad') + '">' + txt + '</span>'; }
+
+  function gauge(value, minV, maxV, okMin, okMax) {
+    var pos = function (v) { return Math.min(100, Math.max(0, (v - minV) / (maxV - minV) * 100)); };
+    var bL = pos(okMin), bW = pos(okMax) - bL, vp = pos(value);
+    var ok = value >= okMin && value <= okMax;
+    return '<div class="gauge"><div class="gtrack">' +
+      '<div class="band" style="left:' + bL + '%;width:' + bW + '%"></div>' +
+      '<div class="dot" style="left:calc(' + vp + '% - 1.5px);background:' + (ok ? 'var(--ok)' : 'var(--bad)') + '"></div>' +
+      '</div><div class="glab"><span>' + minV + '%</span><span>' + value.toFixed(1) + '%</span><span>' + maxV + '%</span></div></div>';
+  }
+
+  function readInputs() {
+    return {
+      batchValue: P('in_batch', 15),
+      batchUnit: $('batch_unit').value,
+      manual: $('chk_manualMode').checked,
+      rawValue: P('in_rawSchoenite', 0),
+      rawUnit: $('raw_unit').value,
+      assay: {
+        Ca: P('in_Ca', 0), Mg: P('in_Mg', 0), SO4: P('in_SO4', 0), Cl: P('in_Cl', 0),
+        Na: P('in_Na', 0), K: P('in_K', 0), CO3: P('in_CO3', 0), Br: P('in_Br', 0),
+        HCO3: P('in_HCO3', 0), others: P('in_others', 0)
+      },
+      rxnEff: P('in_rxnEff', 0.88),
+      purityKCl: P('in_purityKCl', 0.975),
+      convEff: P('in_convEff', 0.65),
+      sopPurity: P('in_sopPurity', 96),
+      targetTS: P('in_targetTS', 45),
+      solubility: P('in_sol', 37)
+    };
+  }
+
+  function render(r, inp) {
+    var u = r.unitText;
+    var out = [];
+
+    var headLabel = u === 'gm'
+      ? fmt(r.totalBatchWeight, 2) + ' gm batch'
+      : u === 'ton'
+        ? fmt(r.totalBatchWeight, 3) + ' t <span class="u">(' + fmt(r.totalBatchWeight * 1000, 1) + ' kg)</span> batch'
+        : fmt(r.totalBatchWeight, 1) + ' kg <span class="u">(' + fmtT(r.totalBatchWeight, 2) + ' t)</span> batch';
+
+    out.push('<div class="out-head"><span class="big">Output</span><span class="u">' + headLabel + '</span></div>');
+
+    // salts table
+    out.push('<details open><summary class="sec" style="cursor:pointer">Hypothetical salts &amp; order of formation</summary>');
+    out.push('<table style="margin-top:6px"><thead><tr><th style="width:38px">#</th><th>Salt</th><th style="text-align:right">%</th><th style="text-align:right">Qty (' + u + ')</th></tr></thead><tbody>');
+    r.order.forEach(function (row, i) {
+      out.push('<tr><td>' + (i + 1) + '</td><td><b>' + row[0] + '</b></td>' +
+        '<td style="text-align:right">' + row[1].toFixed(4) + '%</td>' +
+        '<td style="text-align:right">' + fmt(r.rawQty * row[1] / 100, 1) + '</td></tr>');
+    });
+    out.push('<tr style="border-top:1px solid var(--line)"><td></td><td><b>Total solids of salts</b></td>' +
+      '<td style="text-align:right"><b>' + r.totalSolid.toFixed(4) + '%</b></td>' +
+      '<td style="text-align:right"><b>' + fmt(r.rawQty * r.totalSolid / 100, 1) + '</b></td></tr>');
+    out.push('<tr><td></td><td><b>Moisture</b></td><td style="text-align:right">' + r.moist.toFixed(4) + '%</td>' +
+      '<td style="text-align:right">' + fmt(r.waterRaw, 1) + '</td></tr>');
+    out.push('</tbody></table></details>');
+
+    out.push('<div class="sec">Masses to charge</div>');
+    out.push(line('Quantity of raw schoenite', mass(r.rawQty, u), true));
+    out.push(line('Actual schoenite equivalent <small>dry salts basis</small>', mass(r.actualSchoenite, u)));
+    out.push(line('KCl from outside to be added <small>' + (r.purityKCl * 100).toFixed(1) + '% purity</small>', mass(r.netKCl, u), true));
+    out.push(line('Water for the KCl solution', mass(r.waterKCl, u)));
+    out.push(line('Extra dilution water to reach ' + r.targetTS + '% TS (w/w)', mass(r.extraWater, u)));
+
+    out.push('<div class="sec">Production yield</div>');
+    out.push(line('K₂SO₄ formed <small>dry basis</small>', mass(r.k2so4Formed, u)));
+    out.push('<div class="hero line"><span class="k">Equivalent SOP <small>at ' + r.sopPurityPct.toFixed(1) + '% purity</small></span>' +
+      '<span class="v">' + mass(r.eqvSOP, u) + '</span></div>');
+
+    out.push('<div class="sec">Mass balance &amp; batch TS</div>');
+    out.push(line('<b>Total reactor charge weight</b>', mass(r.totalBatchWeight, u), true));
+    out.push(line('Final TS %', '<b>' + r.finalTS.toFixed(2) + ' %</b>'));
+    out.push(line('Final moisture %', '<b>' + r.finalMoist.toFixed(2) + ' %</b>'));
+    out.push('<div class="line hl"><span class="k">Reactor TS within target (' + r.tsMin + '–' + r.tsMax + '%)?</span>' +
+      '<span class="v">' + pill(r.tsOk, r.tsOk ? 'YES · ' + r.finalTS.toFixed(2) + '% TS' : 'OUT OF RANGE · ' + r.finalTS.toFixed(2) + '%') + '</span></div>');
+
+    // composition
+    var parts = [
+      { label: 'Raw schoenite', val: r.rawQty, col: 'var(--c-raw)' },
+      { label: 'Net KCl', val: r.netKCl, col: 'var(--c-kcl)' },
+      { label: 'Water for KCl', val: r.waterKCl, col: 'var(--c-w)' }
+    ];
+    if (r.extraWater > 0) parts.push({ label: 'Extra dilution water', val: r.extraWater, col: 'var(--c-extra)' });
+    var total = r.totalBatchWeight || 1;
+
+    out.push('<div class="sec no-print">Batch composition</div>');
+    out.push('<div class="bar-comp no-print">' + parts.map(function (p) {
+      return '<div style="flex:' + Math.max(p.val, 0.0001) + ';background:' + p.col + '"></div>';
+    }).join('') + '</div>');
+    out.push('<div class="legend no-print">' + parts.map(function (p) {
+      return '<span><i style="background:' + p.col + '"></i>' + p.label + ' <b>' + (p.val / total * 100).toFixed(1) + '%</b></span>';
+    }).join('') + '</div>');
+
+    out.push('<div class="kpis no-print">' +
+      '<div class="kpi"><div class="n">' + fmt(r.rawQty, 1) + ' ' + u + '</div><div class="l">Raw schoenite</div></div>' +
+      '<div class="kpi"><div class="n">' + fmt(r.netKCl, 1) + ' ' + u + '</div><div class="l">Net KCl</div></div>' +
+      '<div class="kpi"><div class="n" style="color:var(--ok)">' + fmt(r.eqvSOP, 1) + ' ' + u + '</div><div class="l">Eqv. SOP ' + r.sopPurityPct.toFixed(0) + '%</div></div>' +
+      '</div>');
+
+    out.push('<div class="sec">Concentration checks</div>');
+    out.push('<div class="line"><span class="k">Reactor TS %' + pill(r.tsOk, r.tsOk ? 'Within ' + r.tsMin + '–' + r.tsMax + '%' : 'Out of range') + '</span>' +
+      '<span class="v" style="min-width:190px">' + gauge(r.finalTS, 35, 55, r.tsMin, r.tsMax) + '</span></div>');
+    out.push('<div class="line"><span class="k">Reactor moisture %' + pill(r.moistOk, r.moistOk ? 'Within ' + r.moistMin.toFixed(0) + '–' + r.moistMax.toFixed(0) + '%' : 'Out of range') + '</span>' +
+      '<span class="v" style="min-width:190px">' + gauge(r.finalMoist, 45, 65, r.moistMin, r.moistMax) + '</span></div>');
+
+    $('out').innerHTML = out.join('');
+
+    // audit
+    var a = r.audit;
+    $('audit').innerHTML = [
+      abox('Potassium (K) balance', a.K.available, [['Used in K₂SO₄', a.K.inK2SO4], ['Used in KCl', a.K.inKCl]], a.K.diff),
+      abox('Magnesium (Mg) balance', a.Mg.available, [['Used in MgSO₄', a.Mg.inMgSO4], ['Used in MgCl₂', a.Mg.inMgCl2]], a.Mg.diff),
+      abox('Sulphate (SO₄) balance', a.SO4.available, [['Used in MgSO₄', a.SO4.inMgSO4], ['Used in K₂SO₄', a.SO4.inK2SO4]], a.SO4.diff),
+      abox('Chloride (Cl) balance', a.Cl.available, [['Used in KCl', a.Cl.inKCl], ['Used in MgCl₂', a.Cl.inMgCl2]], a.Cl.diff)
+    ].join('');
+  }
+
+  function line(k, v, hl) {
+    return '<div class="line' + (hl ? ' hl' : '') + '"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
+  }
+  function abox(title, avail, used, diff) {
+    return '<div class="abox"><b>' + title + '</b>' +
+      '<div>Available <b style="display:inline">' + avail.toFixed(2) + '%</b></div>' +
+      used.map(function (u) { return '<div>' + u[0] + ' ' + u[1].toFixed(4) + '%</div>'; }).join('') +
+      '<div class="d">Difference <b style="display:inline">' + diff.toFixed(4) + '%</b></div></div>';
+  }
+
+  function recalc() {
+    var inp = readInputs();
+    var r = SOPCalc.compute(inp);
+
+    $('val_TS').textContent = r.TS.toFixed(2) + ' %';
+    $('in_moist').value = r.moist.toFixed(2);
+
+    $('rawRow').style.display = inp.manual ? 'grid' : 'none';
+    $('batchWrap').style.opacity = inp.manual ? '0.45' : '1';
+    $('in_rawSchoenite').readOnly = !inp.manual;
+
+    if (!inp.manual) {
+      $('in_rawSchoenite').value = r.rawQty.toFixed(1);
+      $('raw_unit').value = 'kg';
+      $('modeNote').textContent = 'Batch mode: raw schoenite solved to hit the ' +
+        inp.batchValue + ' ' + (inp.batchUnit === 'ton' ? 'ton' : 'kg') + ' batch target.';
+    } else {
+      $('modeNote').textContent = 'Manual mode: everything is driven by the raw schoenite quantity you typed (' +
+        inp.rawValue + ' ' + inp.rawUnit + ').';
+    }
+    render(r, inp);
+  }
+
+  // unit switches convert the number the user is looking at
+  var lastRaw = 'kg', lastBatch = 'ton';
+  $('raw_unit').addEventListener('change', function () {
+    var nu = this.value;
+    if ($('chk_manualMode').checked) {
+      var v = P('in_rawSchoenite', 0);
+      if (v > 0 && lastRaw !== nu) {
+        var kg = lastRaw === 'ton' ? v * 1000 : (lastRaw === 'gm' ? v / 1000 : v);
+        var conv = nu === 'ton' ? kg / 1000 : (nu === 'gm' ? kg * 1000 : kg);
+        $('in_rawSchoenite').value = +conv.toFixed(4);
+      }
+    }
+    lastRaw = nu;
+    recalc();
+  });
+  $('batch_unit').addEventListener('change', function () {
+    var nu = this.value, v = P('in_batch', 0);
+    if (v > 0 && lastBatch !== nu) $('in_batch').value = +(nu === 'ton' ? v / 1000 : v * 1000).toFixed(3);
+    lastBatch = nu;
+    recalc();
+  });
+
+  document.querySelectorAll('input, select').forEach(function (el) {
+    if (el.id === 'raw_unit' || el.id === 'batch_unit') return;
+    el.addEventListener('input', recalc);
+    el.addEventListener('change', recalc);
+  });
+
+  // enter moves down the assay table
+  var assayInputs = Array.prototype.slice.call(document.querySelectorAll('.card table input'));
+  assayInputs.forEach(function (el, i) {
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); if (assayInputs[i + 1]) assayInputs[i + 1].focus(); }
+    });
+  });
+
+  $('btnPrint').addEventListener('click', function () { window.print(); });
+
+  var now = new Date();
+  $('printDate').textContent = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+    ' · ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+  recalc();
+  window.SOP_READY = true;
+})();
+</script>
+</body>
+</html>

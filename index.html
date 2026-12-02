@@ -116,21 +116,60 @@
   .abox .d{border-top:1px solid var(--line);margin-top:5px;padding-top:4px}
 
   .print-head{display:none}
+
+  /* ---- dedicated printable sheet ---- */
+  #sheet{display:none}
+  body.sheet-view{background:#e9edee}
+  body.sheet-view .bar, body.sheet-view .grid, body.sheet-view .print-head{display:none!important}
+  body.sheet-view #sheet{display:block}
+  .sheet-toolbar{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;
+    margin:0 auto 14px;max-width:900px}
+  .sheet-toolbar .hint{font-size:11px;color:var(--mute)}
+  .btn.ghost{background:#fff;color:var(--accent-d);border-color:var(--line)}
+  .sheet-page{background:#fff;max-width:900px;margin:0 auto;padding:22px 24px 26px;
+    border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh)}
+  .sheet-head{border-bottom:2px solid var(--accent-d);padding-bottom:8px;margin-bottom:12px}
+  .sheet-head h1{margin:0;font-size:17px;letter-spacing:-.2px}
+  .sheet-head .meta{font-size:11px;color:var(--mute);margin-top:4px}
+  .sheet-cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+  .sheet-page h3{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--accent-d);
+    margin:12px 0 5px;border-bottom:1px solid var(--line);padding-bottom:3px}
+  .sheet-page h3:first-child{margin-top:0}
+  .sheet-page table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  .sheet-page td{padding:2.5px 0;font-size:11.5px;vertical-align:top}
+  .sheet-page td.v{text-align:right;font-weight:600;white-space:nowrap;padding-left:8px}
+  .sheet-page tr.tot td{border-top:1px solid var(--line);font-weight:700}
+  .sheet-page .kv{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;padding:2.5px 0;
+    border-bottom:1px dotted #e6ecee}
+  .sheet-page .kv b{font-weight:600;white-space:nowrap}
+  .sheet-foot{margin-top:14px;border-top:1px solid var(--line);padding-top:6px;font-size:10px;color:var(--mute)}
+  @media (max-width:760px){
+    .sheet-page{padding:14px 14px 18px}
+    .sheet-cols{grid-template-columns:1fr;gap:6px}
+    .sheet-page td,.sheet-page .kv{font-size:12px}
+    .sheet-toolbar{flex-wrap:wrap;padding:0 4px}
+  }
+
   @media print{
     @page{size:A4 portrait;margin:8mm}
     *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
-    body{background:#fff;padding:0;font-size:9.5px;line-height:1.3}
-    .bar,.no-print,.tag,details.audit{display:none!important}
-    .print-head{display:block;border-bottom:2px solid #000;margin-bottom:8px;padding-bottom:4px}
-    .print-head h2{margin:0;font-size:13px}
-    .print-head div{font-size:8.5px;color:#333;margin-top:2px}
+    body,body.sheet-view{background:#fff!important;padding:0;font-size:9.5px;line-height:1.3}
+    .bar,.no-print,.sheet-toolbar,.print-head{display:none!important}
+    body.sheet-view .grid{display:none!important}
+    #sheet{display:block!important}
+    .sheet-page{box-shadow:none;border:0;max-width:none;margin:0;padding:0;background:#fff}
+    .sheet-cols{grid-template-columns:1fr 1fr!important;gap:14px!important}
+    .sheet-head h1{font-size:14.5px}
+    .sheet-page td,.sheet-page .kv{font-size:10.5px;padding:2px 0}
+    .sheet-page h3{font-size:9px;margin:9px 0 4px}
+    .sheet-foot{font-size:8px;margin-top:8px}
     .grid{grid-template-columns:1fr 1fr;gap:10px}
     .card{box-shadow:none;border:1px solid #bbb;padding:6px 7px;margin-bottom:6px;break-inside:avoid}
     .card h2{font-size:9px;margin-bottom:4px}
     input[type=number],input[type=text],select{border:1px solid #999;padding:1px 3px;font-size:9px}
     .line{padding:1.5px 0}
     td{padding:1px 0;font-size:9px}
-    .kpis,.bar-comp,.legend,.no-print{display:none!important}
+    .kpis,.bar-comp,.legend{display:none!important}
     .sec{font-size:8.5px;padding:5px 0 2px}
     .hero{padding:4px 6px;margin:2px 0}
   }
@@ -236,6 +275,15 @@
         <div class="agrid" id="audit"></div>
       </details>
     </section>
+  </div>
+
+  <div id="sheet">
+    <div class="sheet-toolbar no-print">
+      <button class="btn" id="btnSheetPrint" type="button">Print / Save as PDF</button>
+      <button class="btn ghost" id="btnSheetBack" type="button">Back to editor</button>
+      <span class="hint">On iPhone, use Share → Print if the button does nothing.</span>
+    </div>
+    <div class="sheet-page" id="sheetPage"></div>
   </div>
 </div>
 
@@ -444,13 +492,98 @@
     });
   });
 
-  $('btnPrint').addEventListener('click', function () { window.print(); });
+  function sheetHTML(r, inp) {
+    var u = r.unitText;
+    var a = inp.assay;
+    var when = new Date();
+    var stamp = when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+      ' · ' + when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    var modeLine = inp.manual
+      ? 'Manual raw mode · feed ' + fmt(inp.rawValue, 2) + ' ' + inp.rawUnit
+      : 'Batch target ' + fmt(inp.batchValue, 2) + ' ' + (inp.batchUnit === 'ton' ? 'tons' : 'kg');
+
+    function kv(k, v) { return '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>'; }
+
+    var assayRows = [['Calcium (Ca)', a.Ca], ['Magnesium (Mg)', a.Mg], ['Sulphate (SO₄)', a.SO4],
+      ['Chloride (Cl)', a.Cl], ['Sodium (Na)', a.Na], ['Potassium (K)', a.K], ['Carbonate (CO₃)', a.CO3],
+      ['Bromine (Br)', a.Br], ['Bicarbonate (HCO₃)', a.HCO3], ['Others', a.others]]
+      .map(function (row) { return '<tr><td>' + row[0] + '</td><td class="v">' + fmt(row[1], 2) + ' %</td></tr>'; }).join('');
+
+    var saltRows = r.order.map(function (row, i) {
+      return '<tr><td>' + (i + 1) + '. ' + row[0] + '</td><td class="v">' + row[1].toFixed(4) + '% · ' +
+        fmt(r.rawQty * row[1] / 100, 1) + '</td></tr>';
+    }).join('');
+
+    return '' +
+      '<div class="sheet-head"><h1>Schoenite → SOP Production — Batch Calculation Sheet</h1>' +
+      '<div class="meta">' + stamp + ' · ' + modeLine + '</div></div>' +
+      '<div class="sheet-cols"><div>' +
+      '<h3>Inputs used</h3>' +
+      kv('Raw schoenite feed', mass(r.rawQty, u)) +
+      kv('Total dry ions (TS)', r.TS.toFixed(2) + ' %') +
+      kv('Moisture', r.moist.toFixed(2) + ' %') +
+      '<h3>Assay (%)</h3><table>' + assayRows + '</table>' +
+      '<h3>Process parameters</h3>' +
+      kv('Reaction efficiency', r.rxnEff.toFixed(2)) +
+      kv('KCl purity', (r.purityKCl * 100).toFixed(1) + ' %') +
+      kv('Conversion efficiency', r.convEff.toFixed(2)) +
+      kv('SOP purity', r.sopPurityPct.toFixed(1) + ' %') +
+      kv('Target batch TS', r.targetTS.toFixed(1) + ' %') +
+      kv('KCl per 100 g water', '37 g') +
+      kv('Reaction temperature', '25 – 30 °C') +
+      '</div><div>' +
+      '<h3>Hypothetical salts &amp; order of formation</h3><table>' + saltRows +
+      '<tr class="tot"><td>Total solids of salts</td><td class="v">' + r.totalSolid.toFixed(4) + '%</td></tr>' +
+      '<tr><td>Moisture</td><td class="v">' + r.moist.toFixed(4) + '%</td></tr></table>' +
+      '<h3>Masses to charge</h3>' +
+      kv('Raw schoenite', mass(r.rawQty, u)) +
+      kv('Actual schoenite equivalent', mass(r.actualSchoenite, u)) +
+      kv('KCl to add (' + (r.purityKCl * 100).toFixed(1) + '% purity)', mass(r.netKCl, u)) +
+      kv('Water for the KCl solution', mass(r.waterKCl, u)) +
+      kv('Extra dilution water', mass(r.extraWater, u)) +
+      '<h3>Production yield</h3>' +
+      kv('K₂SO₄ formed', mass(r.k2so4Formed, u)) +
+      kv('Equivalent SOP (' + r.sopPurityPct.toFixed(1) + '%)', mass(r.eqvSOP, u)) +
+      '<h3>Mass balance &amp; batch TS</h3>' +
+      kv('Total reactor charge', mass(r.totalBatchWeight, u)) +
+      kv('Final TS', r.finalTS.toFixed(2) + ' %') +
+      kv('Final moisture', r.finalMoist.toFixed(2) + ' %') +
+      kv('TS within target (' + r.tsMin + '–' + r.tsMax + '%)', r.tsOk ? 'Yes' : 'No') +
+      '</div></div>' +
+      '<div class="sheet-foot">Figures rounded for display. Check the reactor TS band before charging; the KCl water figure assumes ' +
+      '37 g KCl per 100 g water at the stated temperature.</div>';
+  }
+
+  var sheetOpen = false;
+  function openSheet(autoPrint) {
+    var inp = readInputs();
+    var r = SOPCalc.compute(inp);
+    $('sheetPage').innerHTML = sheetHTML(r, inp);
+    document.body.classList.add('sheet-view');
+    sheetOpen = true;
+    window.scrollTo(0, 0);
+    if (autoPrint) setTimeout(function () { window.print(); }, 350);
+  }
+  function closeSheet() {
+    document.body.classList.remove('sheet-view');
+    sheetOpen = false;
+    window.scrollTo(0, 0);
+  }
+
+  $('btnPrint').addEventListener('click', function () { openSheet(true); });
+  $('btnSheetPrint').addEventListener('click', function () { window.print(); });
+  $('btnSheetBack').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && sheetOpen) closeSheet();
+  });
 
   var now = new Date();
   $('printDate').textContent = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
     ' · ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
   recalc();
+  window.SOP_OPEN_SHEET = openSheet;
+  if (location.search.indexOf('sheet') !== -1) openSheet(false);
   window.SOP_READY = true;
 })();
 </script>
